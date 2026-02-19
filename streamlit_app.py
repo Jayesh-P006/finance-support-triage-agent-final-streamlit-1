@@ -940,6 +940,7 @@ def _ticket_to_dict(ticket: Ticket) -> dict:
     }
 
 
+@st.cache_data(ttl=30, show_spinner=False)
 def _fetch_tickets(status: str = "All"):
     db = _get_db()
     if db is None:
@@ -961,7 +962,7 @@ def _fetch_tickets(status: str = "All"):
         tickets = query.all()
         return [_ticket_to_dict(t) for t in tickets]
     except Exception as e:
-        st.toast(f"DB Error: {e}", icon="❌")
+        logger.error(f"DB Error fetching tickets: {e}")
         return []
     finally:
         db.close()
@@ -984,6 +985,8 @@ def _api_approve(tid: str):
         ticket.status = TicketStatus.RESOLVED
         db.commit()
         db.refresh(ticket)
+        _fetch_tickets.clear()
+        _api_dashboard_metrics.clear()
         msg = (f"Ticket approved, response sent to {recipient}, and resolved."
                if email_sent else "Ticket approved and resolved, but email could not be sent.")
         return {"message": msg, "email_sent": email_sent, "recipient": recipient,
@@ -1006,6 +1009,8 @@ def _api_close(tid: str):
             return False
         ticket.status = TicketStatus.CLOSED
         db.commit()
+        _fetch_tickets.clear()
+        _api_dashboard_metrics.clear()
         return True
     except Exception as e:
         db.rollback()
@@ -1035,12 +1040,17 @@ def _api_mark_read(tid: str):
 
 def _api_fetch_emails(include_read: bool = False, max_emails: int = 5):
     try:
-        return fetch_emails_from_gmail(include_read=include_read, max_emails=max_emails)
+        result = fetch_emails_from_gmail(include_read=include_read, max_emails=max_emails)
+        if result and result.get("fetched", 0) > 0:
+            _fetch_tickets.clear()
+            _api_dashboard_metrics.clear()
+        return result
     except Exception as e:
         st.error(f"Email fetch failed: {e}")
         return None
 
 
+@st.cache_data(ttl=60, show_spinner=False)
 def _api_dashboard_metrics():
     db = _get_db()
     if db is None:
@@ -1081,12 +1091,23 @@ for k, v in {
         st.session_state[k] = v
 
 # ═══════════════════════════════════════════════════════
-#  LOAD EXTERNAL CSS
+#  LOAD EXTERNAL CSS / JS  (cached — read once, never re-read)
 # ═══════════════════════════════════════════════════════
-_css_path = _FRONTEND_DIR / "static" / "styles.css"
-if _css_path.exists():
-    with open(_css_path, encoding="utf-8") as f:
-        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+@st.cache_resource
+def _load_css():
+    _p = _FRONTEND_DIR / "static" / "styles.css"
+    return _p.read_text(encoding="utf-8") if _p.exists() else ""
+
+
+@st.cache_resource
+def _load_js():
+    _p = _FRONTEND_DIR / "static" / "script.js"
+    return _p.read_text(encoding="utf-8") if _p.exists() else ""
+
+
+_css_content = _load_css()
+if _css_content:
+    st.markdown(f"<style>{_css_content}</style>", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════
 #  AUTO-REFRESH: every 5 min (300,000 ms) to keep alive
@@ -1103,6 +1124,8 @@ if (_now - st.session_state.last_auto_fetch) >= _FETCH_INTERVAL:
             _auto_fetched = _auto_result.get("fetched", 0) if _auto_result else 0
             if _auto_fetched > 0:
                 st.toast(f"Auto-fetched {_auto_fetched} new email(s)", icon="📬")
+                _fetch_tickets.clear()
+                _api_dashboard_metrics.clear()
         except Exception:
             pass  # silently fail on auto-fetch
     st.session_state.last_auto_fetch = _now
@@ -1762,11 +1785,10 @@ elif st.session_state.tab == "inbox":
     )
     st.session_state.search_query = search_query
 
-    # Load external JS for live search debounce
-    _js_path = _FRONTEND_DIR / "static" / "script.js"
-    if _js_path.exists():
-        with open(_js_path, encoding="utf-8") as f:
-            st.markdown(f"<script>{f.read()}</script>", unsafe_allow_html=True)
+    # Load external JS for live search debounce (cached)
+    _js_content = _load_js()
+    if _js_content:
+        st.markdown(f"<script>{_js_content}</script>", unsafe_allow_html=True)
 
     # Auto-mark selected ticket as read
     sel_id = st.session_state.sel

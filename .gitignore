@@ -23,6 +23,11 @@ tickets.db
 *.swp
 *.swo
 
+# Archives
+*.rar
+*.zip
+*.tar.gz
+
 # OS
 .DS_Store
 Thumbs.db

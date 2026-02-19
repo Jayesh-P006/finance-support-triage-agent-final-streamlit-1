@@ -1,10 +1,9 @@
-﻿# 🏦 Finance Support Triage Agent
+# 🏦 Finance Support Triage Agent
 
-An AI-powered system that fetches customer support emails, classifies them by priority and category, and drafts professional replies — all from a single dashboard.
+An AI-powered system that fetches customer support emails, classifies them by priority and category, and drafts professional replies — all from a single Streamlit dashboard. Deploys as a **single service** on Streamlit Cloud.
 
 ![AI Powered](https://img.shields.io/badge/AI-Powered-blueviolet?style=flat-square)
 ![Llama 3.3 70B](https://img.shields.io/badge/Llama_3.3-70B-orange?style=flat-square)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 
@@ -12,14 +11,16 @@ An AI-powered system that fetches customer support emails, classifies them by pr
 
 ## ✨ Features
 
-- **Auto-fetch emails** from Gmail via IMAP (catches auto-read emails using date-based search)
+- **Auto-fetch emails** from Gmail via IMAP every 5 minutes (keeps the service alive)
 - **AI analysis** — sentiment, intent, priority, category, entity extraction in a single LLM call
+- **Multi-tier urgency classifier** — 3 tiers × 12 subcategories with two-pass priority resolution
 - **Auto-generated draft replies** tailored to Fraud / Payment Issue / General categories
 - **Approve & send** replies directly via Gmail SMTP from the dashboard
-- **OCR support** — upload scanned documents/screenshots for AI processing
-- **Modern dashboard** — Blox-style UI with email list, detail panel, priority queue, alerts
-- **Auto-refresh** — dashboard polls for new tickets every 30 seconds
+- **Enterprise analytics dashboard** — KPI cards, SLA breach tracking, volume charts, merchant analysis
+- **Modern inbox** — search, read/unread tracking (blue dots), date grouping, tabbed categories
+- **Priority queue, category view, and alerts page**
 - **Duplicate detection** — skips already-processed emails automatically
+- **Single-service deployment** — no separate backend needed
 
 ---
 
@@ -28,13 +29,13 @@ An AI-powered system that fetches customer support emails, classifies them by pr
 | Layer | Technology |
 |-------|-----------|
 | **AI Model** | Llama 3.3 70B Versatile (via [Groq](https://groq.com/)) |
+| **Urgency Classifier** | Llama 3.1 8B Instant (via Groq native client) |
 | **AI Framework** | [LangChain](https://langchain.com/) — structured output + prompt engineering |
-| **Backend** | [FastAPI](https://fastapi.tiangolo.com/) (Python) |
-| **Frontend** | [Streamlit](https://streamlit.io/) + streamlit-autorefresh |
-| **Database** | [PostgreSQL](https://www.postgresql.org/) (Aiven Cloud) + SQLAlchemy ORM |
+| **App Framework** | [Streamlit](https://streamlit.io/) + streamlit-autorefresh |
+| **Database** | [PostgreSQL](https://www.postgresql.org/) + SQLAlchemy ORM |
 | **Email In** | Gmail IMAP (SSL, port 993) |
 | **Email Out** | Gmail SMTP (TLS, port 587) |
-| **OCR** | [EasyOCR](https://github.com/JaidedAI/EasyOCR) + Pillow |
+| **Charts** | [Plotly](https://plotly.com/) |
 | **Validation** | [Pydantic](https://docs.pydantic.dev/) |
 
 ---
@@ -43,139 +44,143 @@ An AI-powered system that fetches customer support emails, classifies them by pr
 
 ```
 finance-support-triage-agent/
-├── backend/
-│   ├── main.py             # FastAPI app — REST endpoints + SMTP sending
-│   ├── agent.py            # AI analysis + draft generation (LangChain + Groq)
-│   ├── models.py           # SQLAlchemy ORM models
-│   ├── schemas.py          # Pydantic request/response schemas
-│   ├── database.py         # DB engine & session
-│   ├── email_ingestion.py  # Standalone IMAP polling service
-│   ├── ocr.py              # EasyOCR image-to-text
-│   ├── schema.sql          # Raw SQL schema
-│   ├── create_tables.py    # DB table creation script
-│   ├── requirements.txt    # Backend dependencies
-│   └── .env                # API keys, DB URL, email credentials
+├── streamlit_app.py            # ★ Main app — single-service entry point
+├── requirements.txt            # All dependencies
+├── .streamlit/
+│   ├── config.toml             # Theme + server config
+│   └── secrets.toml.example    # Secrets template
 ├── frontend/
-│   ├── app.py              # Streamlit dashboard (Blox-style UI)
-│   └── requirements.txt    # Frontend dependencies
+│   ├── templates.py            # HTML template builders + SVG icon system
+│   └── static/
+│       ├── styles.css          # All CSS styles
+│       └── script.js           # Live search debounce JS
+├── backend/                    # Reference backend (not used in deployment)
+│   ├── main.py                 # FastAPI app (for local dev)
+│   ├── agent.py                # AI agent module
+│   ├── urgency_classifier.py   # Multi-tier urgency classifier
+│   ├── models.py               # SQLAlchemy ORM models
+│   ├── schemas.py              # Pydantic schemas
+│   └── database.py             # DB engine & session
+├── .env.example                # Environment variables template
+├── .gitignore
 └── README.md
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Deploy to Streamlit Cloud
 
-### 1. Install dependencies
-
-```bash
-python -m venv backend/venv
-# Windows: backend\venv\Scripts\activate
-# macOS/Linux: source backend/venv/bin/activate
-pip install -r backend/requirements.txt
-pip install -r frontend/requirements.txt
-```
-
-### 2. Configure environment
-
-Create `backend/.env`:
-
-```env
-DATABASE_URL=postgresql://user:password@host:port/dbname?sslmode=require
-GROQ_API_KEY=gsk_your_key_here
-EMAIL_USER=yourname@gmail.com
-EMAIL_PASSWORD=abcd efgh ijkl mnop   # Gmail App Password (not regular password)
-```
-
-### 3. Set up database
+### 1. Push to GitHub
 
 ```bash
-cd backend
-python create_tables.py
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/finance-support-triage-agent.git
+git push -u origin main
 ```
 
-### 4. Run
+### 2. Set up PostgreSQL
 
-**Terminal 1 — Backend:**
-```bash
-cd backend
-uvicorn main:app --reload --port 8000
-```
+Create a free PostgreSQL database on any provider:
+- [Neon](https://neon.tech/) (recommended — free tier)
+- [Supabase](https://supabase.com/)
+- [Railway](https://railway.app/)
+- [Aiven](https://aiven.io/)
 
-**Terminal 2 — Frontend:**
-```bash
-cd frontend
-streamlit run app.py --server.port 8501
-```
+Copy the connection string (e.g. `postgresql://user:pass@host:5432/dbname`).
 
-Open **http://localhost:8501** 🎉
+### 3. Deploy on Streamlit Cloud
 
----
+1. Go to [share.streamlit.io](https://share.streamlit.io) → **New app**
+2. Configure:
 
-## 📡 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/` | Health check |
-| `POST` | `/analyze` | Analyse email → structured triage result |
-| `POST` | `/process_ticket` | Analyse + save ticket + generate draft |
-| `POST` | `/process_ticket_image` | OCR image → analyse → save ticket |
-| `GET` | `/tickets` | List tickets (filter: `?status=New`) |
-| `GET` | `/tickets/{id}` | Get single ticket |
-| `POST` | `/approve_ticket/{id}` | Send reply via SMTP + close ticket |
-| `PATCH` | `/tickets/{id}/reject` | Close without reply |
-| `POST` | `/fetch_emails` | Fetch from Gmail + process with AI |
-
----
-
-## 🧠 How the AI Works
-
-1. Email text → **LangChain prompt** → **Groq Llama 3.3 70B**
-2. Single LLM call returns **structured JSON** (analysis + draft reply)
-3. Output is validated against a **Pydantic schema** — no regex parsing
-4. **SHA-256 caching** skips the LLM for duplicate emails
-5. **Template fallback** generates a basic draft if the LLM is unavailable
-
----
-
-## � Deploy to Streamlit Cloud
-
-The project includes a **self-contained** `streamlit_app.py` at the repo root that embeds all backend logic (AI agent, SQLite database, Gmail integration) — **no separate FastAPI server or PostgreSQL needed**.
-
-### Steps
-
-1. **Push to GitHub** — push this repo to a public or private GitHub repository.
-
-2. **Go to [share.streamlit.io](https://share.streamlit.io)** and click **"New app"**.
-
-3. **Configure the app:**
    | Setting | Value |
    |---------|-------|
    | Repository | `your-username/finance-support-triage-agent` |
    | Branch | `main` |
    | Main file path | `streamlit_app.py` |
 
-4. **Add Secrets** — in the Streamlit Cloud dashboard, go to **App Settings → Secrets** and paste:
+3. Go to **App Settings → Secrets** and paste:
+
    ```toml
+   DATABASE_URL = "postgresql://user:password@host:5432/dbname"
    GROQ_API_KEY = "gsk_your_groq_api_key"
    EMAIL_USER = "yourname@gmail.com"
    EMAIL_PASSWORD = "abcd efgh ijkl mnop"
    ```
 
-5. **Deploy** — click **Deploy!** and your app will be live in ~2 minutes.
+4. Click **Deploy!** — live in ~2 minutes.
 
-### What Changed for Cloud Deployment
+### Keep-Alive Mechanism
 
-| Feature | Local (FastAPI + Streamlit) | Streamlit Cloud |
-|---------|---------------------------|-----------------|
-| Database | PostgreSQL (Aiven) | SQLite (in-container) |
-| Backend | FastAPI on port 8000 | Embedded in `streamlit_app.py` |
-| Secrets | `.env` file | `st.secrets` (dashboard) |
-| Requirements | `backend/requirements.txt` + `frontend/requirements.txt` | Single `requirements.txt` at root |
-
-> **Note:** On Streamlit Cloud the SQLite database resets when the app restarts. For persistent storage, connect an external database.
+The app uses `streamlit_autorefresh` with a **5-minute interval** that:
+- Auto-refreshes the dashboard UI
+- Triggers automatic email fetching from Gmail
+- Prevents Streamlit Cloud from putting the app to sleep
 
 ---
 
-## �📄 License
+## 🏠 Local Development
+
+### 1. Install dependencies
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. Configure environment
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+### 3. Run
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Open **http://localhost:8501** 🎉
+
+---
+
+## 🧠 How the AI Works
+
+1. Email text → **LangChain prompt** → **Groq Llama 3.3 70B** → structured analysis + draft reply
+2. Email text → **Groq Llama 3.1 8B** → urgency classification (3 tiers × 12 subcategories)
+3. **Two-pass priority resolution**: agent priority vs. classifier urgency → highest wins
+4. **SHA-256 caching** skips the LLM for duplicate emails
+5. Output validated against **Pydantic schemas** — no regex parsing
+
+### Urgency Classification Taxonomy
+
+| Tier | SLA | Subcategories |
+|------|-----|---------------|
+| **High** | Immediate | Security Breach, Fraud Report, Critical Transaction Failure, Account Lockout, Billing Error |
+| **Medium** | 24 hours | Dispute Initiation, Feature Malfunction, KYC Compliance |
+| **Low** | 48 hours | General Inquiry, Statement Request, Feedback/Feature Request, Status Check |
+
+---
+
+## 📊 Dashboard Pages
+
+| Page | Description |
+|------|-------------|
+| **Analytics** | KPI cards (disputed volume, fraud exposure, SLA breaches), volume-by-hour chart, top merchants, category performance leaderboard, distribution donuts |
+| **Inbox** | Search, read/unread tracking, date grouping, tabbed by category (All/Fraud/Payments/General/Resolved) |
+| **Priority Queue** | Tickets grouped by High/Medium/Low priority |
+| **By Category** | Tickets grouped by Fraud/Payment Issue/General |
+| **Alerts** | Fraud tickets + High priority + Urgent/Negative sentiment |
+
+---
+
+## 📄 License
 
 MIT
